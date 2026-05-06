@@ -1,0 +1,32 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: analytics-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: carsharing
+    ports:
+      - "3309:3306"
+    volumes:
+      # Усі init-скрипти (01-05) лежать у ./db-init/ — стек повністю
+      # самодостатній. MySQL виконає їх в алфавітному порядку при
+      # першому старті (поки volume analytics-data порожній):
+      #   01_create_tables.sql       — схема (Розділ 2)
+      #   02_insert_data.sql         — початкові дані (Розділ 5)
+      #   03_extra_data.sql          — клієнти на модерації
+      #   04_procedures_triggers.sql — процедури і тригери (Розділ 5.3-5.4)
+      #   05_analytics_seed.sql      — широкий сід для Розділу 6
+      - ./db-init:/docker-entrypoint-initdb.d:ro
+      - ./db-init/client.cnf:/etc/mysql/conf.d/client.cnf:ro
+      - analytics-data:/var/lib/mysql
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-prootpass"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  analytics-data:
